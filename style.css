@@ -1,211 +1,567 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SNIPER TANK — 3D Tactical Action</title>
-  <link rel="stylesheet" href="./style.css" />
-</head>
-<body>
+:root {
+  --hud-bg: rgba(12, 18, 15, 0.72);
+  --hud-border: rgba(132, 204, 114, 0.45);
+  --accent: #90e06f;
+  --amber: #f5b942;
+  --danger: #ff4a4a;
+  --cyan: #59d8ff;
+  --text: #ebf5e9;
+}
 
-  <!-- Three.js Canvas mounts here automatically -->
-  <div id="game-root"></div>
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+}
 
-  <!-- Damage / Screen Flash -->
-  <div id="damage-flash"></div>
-  <div id="transition-flash"></div>
+body {
+  overflow: hidden;
+  background: #0b0f0d;
+  font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  color: var(--text);
+}
 
-  <!-- Sniper Scope Overlay -->
-  <div id="scope-overlay">
-    <div class="scope-vignette"></div>
-    <div class="scope-ring">
-      <div class="scope-line-h"></div>
-      <div class="scope-line-v"></div>
-      <div class="scope-dot"></div>
-      <div class="scope-ticks-h"></div>
-      <div class="scope-ticks-v"></div>
-      <div id="scope-range">RNG: --- m</div>
-      <div id="scope-zoom">ZOOM: 4.5x</div>
-    </div>
-  </div>
+#game-root canvas {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+}
 
-  <!-- Center Crosshair & Hitmarker -->
-  <div id="crosshair-wrap">
-    <div id="crosshair" class="tank-crosshair">
-      <span class="ch-l"></span><span class="ch-r"></span>
-      <span class="ch-t"></span><span class="ch-b"></span>
-      <span class="ch-dot"></span>
-    </div>
-    <div id="hitmarker">
-      <span class="hm-1"></span><span class="hm-2"></span>
-      <span class="hm-3"></span><span class="hm-4"></span>
-    </div>
-  </div>
+.hidden {
+  display: none !important;
+}
 
-  <!-- Tactical HUD -->
-  <div id="hud" class="hidden">
-    <div class="hud-top">
-      <!-- Mission Panel -->
-      <div class="hud-box mission-box">
-        <div class="hud-label">MISSION <span id="hud-mission-num">01</span> // <span id="hud-time-label">DAY</span></div>
-        <div id="hud-objective">ELIMINATE HOSTILES</div>
-        <div class="hud-sub">TARGETS LEFT: <span id="hud-enemies-left">0</span> | SCORE: <span id="hud-score">0</span></div>
-      </div>
+/* Flashes */
+#damage-flash,
+#transition-flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.14s ease-out;
+  z-index: 6;
+}
 
-      <!-- Mode Badge -->
-      <div class="hud-box mode-box">
-        <div id="hud-mode-badge" class="mode-tank">TANK MODE</div>
-        <div class="hud-sub">[E] SWITCH &nbsp;|&nbsp; [P / ESC] PAUSE</div>
-      </div>
+#damage-flash {
+  background: radial-gradient(circle, transparent 42%, rgba(255, 30, 30, 0.65) 100%);
+}
 
-      <!-- Minimap -->
-      <div class="hud-box minimap-box">
-        <canvas id="minimap" width="144" height="144"></canvas>
-        <div class="hud-sub">WAVE <span id="hud-wave">1</span> &nbsp;|&nbsp; <span id="hud-weather-label">CLEAR</span></div>
-      </div>
-    </div>
+#transition-flash {
+  background: rgba(18, 28, 20, 0.42);
+}
 
-    <div id="status-banner"></div>
+/* Crosshair & Hitmarker */
+#crosshair-wrap {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 8;
+}
 
-    <div class="hud-bottom">
-      <!-- Health & Armor -->
-      <div class="hud-box vitals-box">
-        <div class="bar-row">
-          <span>HULL</span>
-          <div class="bar-track"><div id="bar-hp" class="bar-fill hp-fill"></div></div>
-          <span id="txt-hp">100</span>
-        </div>
-        <div class="bar-row">
-          <span>ARMOR</span>
-          <div class="bar-track"><div id="bar-armor" class="bar-fill armor-fill"></div></div>
-          <span id="txt-armor">100</span>
-        </div>
-        <div class="hud-sub">SPD: <span id="hud-speed">0</span> KPH &nbsp;|&nbsp; <span id="hud-brake">DRIVE</span></div>
-      </div>
+#crosshair {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  transition: transform 0.15s ease;
+}
 
-      <!-- Controls Hint -->
-      <div class="hud-box controls-hint">
-        <div><strong>WASD</strong> Drive &nbsp;|&nbsp; <strong>SPACE</strong> Handbrake &nbsp;|&nbsp; <strong>E</strong> Switch Mode</div>
-        <div><strong>LMB</strong> Fire &nbsp;|&nbsp; <strong>RMB</strong> Scope (Sniper) &nbsp;|&nbsp; <strong>R</strong> Reload</div>
-      </div>
+#crosshair .ch-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+  transform: translate(-50%, -50%);
+}
 
-      <!-- Weapons & Ammo -->
-      <div class="hud-box ammo-box">
-        <div class="ammo-block">
-          <div class="hud-label">120MM CANNON</div>
-          <div class="ammo-count"><span id="hud-cannon-ammo">12</span><small>/24</small></div>
-          <div class="bar-track mini"><div id="bar-cannon-cd" class="bar-fill cannon-fill"></div></div>
-        </div>
-        <div class="ammo-divider"></div>
-        <div class="ammo-block">
-          <div class="hud-label">.50 SNIPER</div>
-          <div class="ammo-count"><span id="hud-sniper-ammo">6</span><small>/30</small></div>
-          <div class="bar-track mini"><div id="bar-sniper-cd" class="bar-fill sniper-fill"></div></div>
-        </div>
-      </div>
-    </div>
-  </div>
+#crosshair span {
+  position: absolute;
+  background: var(--accent);
+  box-shadow: 0 0 6px rgba(144, 224, 111, 0.65);
+}
 
-  <!-- Main Menu -->
-  <div id="menu-overlay" class="overlay">
-    <div class="menu-card">
-      <div class="badge">TACTICAL 3D COMBAT SIM</div>
-      <h1>SNIPER <span>TANK</span></h1>
-      <p class="subtitle">
-        Command an armored main battle tank with a perched recon sniper. Seamlessly swap between heavy
-        cannon firepower and precision scoped engagements across a dynamic battlefield.
-      </p>
+#crosshair .ch-l { width: 10px; height: 2px; left: 0; top: 18px; }
+#crosshair .ch-r { width: 10px; height: 2px; right: 0; top: 18px; }
+#crosshair .ch-t { width: 2px; height: 10px; left: 18px; top: 0; }
+#crosshair .ch-b { width: 2px; height: 10px; left: 18px; bottom: 0; }
 
-      <div class="armory-grid">
-        <div class="armory-col">
-          <label for="tank-skin-select">TANK SKIN</label>
-          <select id="tank-skin-select">
-            <option value="olive">Olive Drab (Default)</option>
-            <option value="desert">Desert Storm (Default)</option>
-            <option value="arctic" data-req="600">Arctic Ops (600 pts)</option>
-            <option value="midnight" data-req="1400">Midnight Stealth (1400 pts)</option>
-          </select>
-        </div>
-        <div class="armory-col">
-          <label for="sniper-skin-select">SNIPER CAMO</label>
-          <select id="sniper-skin-select">
-            <option value="ranger">Ranger Green (Default)</option>
-            <option value="urban">Urban Ghost (Default)</option>
-            <option value="crimson" data-req="800">Crimson Recon (800 pts)</option>
-          </select>
-        </div>
-      </div>
+#crosshair.sniper-crosshair span {
+  background: var(--amber);
+}
 
-      <div class="menu-actions">
-        <button id="btn-play" class="btn primary">DEPLOY NOW</button>
-        <button id="btn-open-settings" class="btn">SETTINGS</button>
-      </div>
-      <div class="best-score">HIGH SCORE: <span id="menu-best-score">0</span></div>
-    </div>
-  </div>
+#hitmarker {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%) scale(0.8);
+  opacity: 0;
+  transition: opacity 0.08s ease;
+}
 
-  <!-- Pause Menu -->
-  <div id="pause-overlay" class="overlay hidden">
-    <div class="menu-card compact">
-      <h2>MISSION PAUSED</h2>
-      <div class="menu-actions col">
-        <button id="btn-resume" class="btn primary">RESUME</button>
-        <button id="btn-pause-settings" class="btn">SETTINGS</button>
-        <button id="btn-restart" class="btn">RESTART MISSION</button>
-        <button id="btn-main-menu" class="btn danger">RETURN TO MENU</button>
-      </div>
-    </div>
-  </div>
+#hitmarker span {
+  position: absolute;
+  width: 7px;
+  height: 2px;
+  background: #ffffff;
+  top: 11px;
+  left: 8px;
+}
 
-  <!-- Settings Menu -->
-  <div id="settings-overlay" class="overlay hidden">
-    <div class="menu-card compact">
-      <h2>SETTINGS</h2>
-      <div class="setting-row">
-        <label for="set-volume">AUDIO VOLUME</label>
-        <input id="set-volume" type="range" min="0" max="1" step="0.05" value="0.65" />
-      </div>
-      <div class="setting-row">
-        <label for="set-sens">MOUSE SENSITIVITY</label>
-        <input id="set-sens" type="range" min="0.4" max="2.2" step="0.1" value="1.0" />
-      </div>
-      <div class="setting-row">
-        <label for="set-weather">WEATHER</label>
-        <select id="set-weather">
-          <option value="clear">Clear Skies</option>
-          <option value="dust">Desert Dust</option>
-          <option value="rain">Battlefield Rain</option>
-        </select>
-      </div>
-      <div class="setting-row">
-        <label for="set-cycle">DAY/NIGHT CYCLE</label>
-        <input id="set-cycle" type="checkbox" checked />
-      </div>
-      <div class="menu-actions">
-        <button id="btn-close-settings" class="btn primary">DONE</button>
-      </div>
-    </div>
-  </div>
+#hitmarker .hm-1 { transform: translate(-8px, -8px) rotate(45deg); }
+#hitmarker .hm-2 { transform: translate(8px, -8px) rotate(-45deg); }
+#hitmarker .hm-3 { transform: translate(-8px, 8px) rotate(-45deg); }
+#hitmarker .hm-4 { transform: translate(8px, 8px) rotate(45deg); }
 
-  <!-- Game Over / Victory Screen -->
-  <div id="gameover-overlay" class="overlay hidden">
-    <div class="menu-card compact">
-      <h2 id="go-title">MISSION FAILED</h2>
-      <p id="go-subtitle">Your tank was destroyed in combat.</p>
-      <div class="stats-summary">
-        <div>FINAL SCORE: <strong id="go-score">0</strong></div>
-        <div>BEST SCORE: <strong id="go-best">0</strong></div>
-        <div>MISSIONS CLEARED: <strong id="go-missions">0</strong></div>
-        <div>ENEMIES ELIMINATED: <strong id="go-kills">0</strong></div>
-      </div>
-      <div class="menu-actions">
-        <button id="btn-go-retry" class="btn primary">PLAY AGAIN</button>
-        <button id="btn-go-menu" class="btn">MAIN MENU</button>
-      </div>
-    </div>
-  </div>
+/* Sniper Scope Overlay */
+#scope-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+  z-index: 7;
+}
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"></script>
-  <script src="./script.js"></script>
-</body>
-</html>
+#scope-overlay.active {
+  opacity: 1;
+}
+
+.scope-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, transparent 32%, rgba(0, 0, 0, 0.96) 58%, #000 100%);
+}
+
+.scope-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(72vh, 72vw);
+  height: min(72vh, 72vw);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 3px solid rgba(160, 210, 145, 0.5);
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.75);
+}
+
+.scope-line-h {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: rgba(14, 14, 14, 0.95);
+  box-shadow: 0 0 2px rgba(144, 224, 111, 0.35);
+}
+
+.scope-line-v {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(14, 14, 14, 0.95);
+  box-shadow: 0 0 2px rgba(144, 224, 111, 0.35);
+}
+
+.scope-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--danger);
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 8px var(--danger);
+}
+
+.scope-ticks-h {
+  position: absolute;
+  top: calc(50% - 6px);
+  left: 18%;
+  right: 18%;
+  height: 12px;
+  background: repeating-linear-gradient(
+    to right,
+    rgba(20, 20, 20, 0.9) 0px,
+    rgba(20, 20, 20, 0.9) 2px,
+    transparent 2px,
+    transparent 34px
+  );
+}
+
+.scope-ticks-v {
+  position: absolute;
+  left: calc(50% - 6px);
+  top: 18%;
+  bottom: 18%;
+  width: 12px;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(20, 20, 20, 0.9) 0px,
+    rgba(20, 20, 20, 0.9) 2px,
+    transparent 2px,
+    transparent 34px
+  );
+}
+
+#scope-range,
+#scope-zoom {
+  position: absolute;
+  font-family: 'Courier New', monospace;
+  font-size: 13px;
+  font-weight: bold;
+  color: var(--accent);
+  text-shadow: 0 0 6px #000;
+}
+
+#scope-range { bottom: 20%; left: 50%; transform: translateX(-50%); }
+#scope-zoom { top: 20%; left: 50%; transform: translateX(-50%); }
+
+/* HUD Layout */
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16px 20px;
+  z-index: 9;
+}
+
+.hud-top,
+.hud-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.hud-bottom {
+  align-items: flex-end;
+}
+
+.hud-box {
+  background: var(--hud-bg);
+  border: 1px solid var(--hud-border);
+  border-radius: 6px;
+  padding: 10px 14px;
+  backdrop-filter: blur(5px);
+}
+
+.hud-label {
+  font-size: 11px;
+  letter-spacing: 1.4px;
+  color: #a9d99c;
+  font-weight: 700;
+}
+
+.hud-sub {
+  font-size: 11px;
+  color: #b8cfb2;
+  margin-top: 4px;
+  font-family: 'Courier New', monospace;
+}
+
+.mission-box {
+  min-width: 260px;
+}
+
+#hud-objective {
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+  margin-top: 3px;
+}
+
+.mode-box {
+  text-align: center;
+  min-width: 210px;
+}
+
+#hud-mode-badge {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  padding: 3px 10px;
+  border-radius: 4px;
+}
+
+.mode-tank {
+  color: var(--accent);
+  background: rgba(144, 224, 111, 0.14);
+}
+
+.mode-sniper {
+  color: var(--amber);
+  background: rgba(245, 185, 66, 0.16);
+}
+
+.minimap-box {
+  text-align: center;
+  padding: 8px;
+}
+
+#minimap {
+  display: block;
+  border-radius: 50%;
+  border: 1px solid rgba(144, 224, 111, 0.55);
+  background: #0d1610;
+}
+
+/* Bars */
+.vitals-box {
+  min-width: 250px;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 48px 1fr 34px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.bar-track {
+  height: 10px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.bar-track.mini {
+  height: 5px;
+  margin-top: 4px;
+}
+
+.bar-fill {
+  height: 100%;
+  width: 100%;
+  transition: width 0.1s linear;
+}
+
+.hp-fill { background: linear-gradient(90deg, #e04646, #7fe066); }
+.armor-fill { background: linear-gradient(90deg, #3f9ed6, #80e5ff); }
+.cannon-fill { background: var(--accent); }
+.sniper-fill { background: var(--amber); }
+
+.controls-hint {
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
+  color: #cfe0ca;
+}
+
+.ammo-box {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 250px;
+}
+
+.ammo-block {
+  flex: 1;
+}
+
+.ammo-divider {
+  width: 1px;
+  height: 44px;
+  background: rgba(144, 224, 111, 0.3);
+}
+
+.ammo-count {
+  font-family: 'Courier New', monospace;
+  font-size: 22px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.ammo-count small {
+  font-size: 12px;
+  color: #a9c4a2;
+}
+
+#status-banner {
+  align-self: center;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: var(--amber);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+/* Overlays & Menus */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(7, 12, 9, 0.84);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+  padding: 20px;
+}
+
+.menu-card {
+  background: linear-gradient(160deg, rgba(22, 32, 24, 0.96), rgba(10, 15, 11, 0.96));
+  border: 1px solid var(--hud-border);
+  border-radius: 10px;
+  padding: 32px 36px;
+  max-width: 560px;
+  width: 100%;
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+}
+
+.menu-card.compact {
+  max-width: 400px;
+}
+
+.badge {
+  display: inline-block;
+  font-size: 11px;
+  letter-spacing: 2px;
+  font-weight: 700;
+  color: var(--amber);
+  border: 1px solid rgba(245, 185, 66, 0.45);
+  padding: 4px 10px;
+  border-radius: 20px;
+  margin-bottom: 12px;
+}
+
+.menu-card h1 {
+  font-size: 46px;
+  letter-spacing: 4px;
+  margin-bottom: 10px;
+  color: #fff;
+}
+
+.menu-card h1 span {
+  color: var(--accent);
+}
+
+.menu-card h2 {
+  font-size: 26px;
+  letter-spacing: 2px;
+  margin-bottom: 12px;
+  color: #fff;
+}
+
+.subtitle,
+#go-subtitle {
+  color: #b7ccb3;
+  font-size: 14px;
+  line-height: 1.5;
+  margin-bottom: 22px;
+}
+
+.armory-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 24px;
+  text-align: left;
+}
+
+.armory-col label,
+.setting-row label {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: #a9d99c;
+  margin-bottom: 6px;
+  font-weight: 700;
+}
+
+select,
+input[type="range"] {
+  width: 100%;
+  background: #101912;
+  color: #fff;
+  border: 1px solid rgba(144, 224, 111, 0.45);
+  border-radius: 5px;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
+.setting-row {
+  text-align: left;
+  margin-bottom: 14px;
+}
+
+.menu-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.menu-actions.col {
+  flex-direction: column;
+}
+
+.btn {
+  background: #19291d;
+  color: #ebf5e9;
+  border: 1px solid var(--hud-border);
+  border-radius: 6px;
+  padding: 11px 22px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: 0.15s ease;
+}
+
+.btn:hover {
+  background: #27402d;
+  transform: translateY(-1px);
+}
+
+.btn.primary {
+  background: #4e9e3c;
+  border-color: #90e06f;
+  color: #081207;
+}
+
+.btn.primary:hover {
+  background: #67bd52;
+}
+
+.btn.danger {
+  background: #521a1a;
+  border-color: #ff5c5c;
+}
+
+.best-score {
+  margin-top: 16px;
+  font-size: 12px;
+  color: var(--amber);
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.stats-summary {
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(144, 224, 111, 0.25);
+  border-radius: 6px;
+  padding: 12px;
+  margin-bottom: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
