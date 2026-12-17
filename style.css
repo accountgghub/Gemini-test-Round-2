@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SNIPER TANK — 3D Tactical Action</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+
+  <!-- Three.js Canvas mounts here automatically -->
+  <div id="game-root"></div>
+
+  <!-- Damage / Screen Flash -->
+  <div id="damage-flash"></div>
+  <div id="transition-flash"></div>
+
+  <!-- Sniper Scope Overlay -->
+  <div id="scope-overlay">
+    <div class="scope-vignette"></div>
+    <div class="scope-ring">
+      <div class="scope-line-h"></div>
+      <div class="scope-line-v"></div>
+      <div class="scope-dot"></div>
+      <div class="scope-ticks-h"></div>
+      <div class="scope-ticks-v"></div>
+      <div id="scope-range">RNG: --- m</div>
+      <div id="scope-zoom">ZOOM: 4.5x</div>
+    </div>
+  </div>
+
+  <!-- Center Crosshair & Hitmarker -->
+  <div id="crosshair-wrap">
+    <div id="crosshair" class="tank-crosshair">
+      <span class="ch-l"></span><span class="ch-r"></span>
+      <span class="ch-t"></span><span class="ch-b"></span>
+      <span class="ch-dot"></span>
+    </div>
+    <div id="hitmarker">
+      <span class="hm-1"></span><span class="hm-2"></span>
+      <span class="hm-3"></span><span class="hm-4"></span>
+    </div>
+  </div>
+
+  <!-- Tactical HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <!-- Mission Panel -->
+      <div class="hud-box mission-box">
+        <div class="hud-label">MISSION <span id="hud-mission-num">01</span> // <span id="hud-time-label">DAY</span></div>
+        <div id="hud-objective">ELIMINATE HOSTILES</div>
+        <div class="hud-sub">TARGETS LEFT: <span id="hud-enemies-left">0</span> | SCORE: <span id="hud-score">0</span></div>
+      </div>
+
+      <!-- Mode Badge -->
+      <div class="hud-box mode-box">
+        <div id="hud-mode-badge" class="mode-tank">TANK MODE</div>
+        <div class="hud-sub">[E] SWITCH &nbsp;|&nbsp; [P / ESC] PAUSE</div>
+      </div>
+
+      <!-- Minimap -->
+      <div class="hud-box minimap-box">
+        <canvas id="minimap" width="144" height="144"></canvas>
+        <div class="hud-sub">WAVE <span id="hud-wave">1</span> &nbsp;|&nbsp; <span id="hud-weather-label">CLEAR</span></div>
+      </div>
+    </div>
+
+    <div id="status-banner"></div>
+
+    <div class="hud-bottom">
+      <!-- Health & Armor -->
+      <div class="hud-box vitals-box">
+        <div class="bar-row">
+          <span>HULL</span>
+          <div class="bar-track"><div id="bar-hp" class="bar-fill hp-fill"></div></div>
+          <span id="txt-hp">100</span>
+        </div>
+        <div class="bar-row">
+          <span>ARMOR</span>
+          <div class="bar-track"><div id="bar-armor" class="bar-fill armor-fill"></div></div>
+          <span id="txt-armor">100</span>
+        </div>
+        <div class="hud-sub">SPD: <span id="hud-speed">0</span> KPH &nbsp;|&nbsp; <span id="hud-brake">DRIVE</span></div>
+      </div>
+
+      <!-- Controls Hint -->
+      <div class="hud-box controls-hint">
+        <div><strong>WASD</strong> Drive &nbsp;|&nbsp; <strong>SPACE</strong> Handbrake &nbsp;|&nbsp; <strong>E</strong> Switch Mode</div>
+        <div><strong>LMB</strong> Fire &nbsp;|&nbsp; <strong>RMB</strong> Scope (Sniper) &nbsp;|&nbsp; <strong>R</strong> Reload</div>
+      </div>
+
+      <!-- Weapons & Ammo -->
+      <div class="hud-box ammo-box">
+        <div class="ammo-block">
+          <div class="hud-label">120MM CANNON</div>
+          <div class="ammo-count"><span id="hud-cannon-ammo">12</span><small>/24</small></div>
+          <div class="bar-track mini"><div id="bar-cannon-cd" class="bar-fill cannon-fill"></div></div>
+        </div>
+        <div class="ammo-divider"></div>
+        <div class="ammo-block">
+          <div class="hud-label">.50 SNIPER</div>
+          <div class="ammo-count"><span id="hud-sniper-ammo">6</span><small>/30</small></div>
+          <div class="bar-track mini"><div id="bar-sniper-cd" class="bar-fill sniper-fill"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Menu -->
+  <div id="menu-overlay" class="overlay">
+    <div class="menu-card">
+      <div class="badge">TACTICAL 3D COMBAT SIM</div>
+      <h1>SNIPER <span>TANK</span></h1>
+      <p class="subtitle">
+        Command an armored main battle tank with a perched recon sniper. Seamlessly swap between heavy
+        cannon firepower and precision scoped engagements across a dynamic battlefield.
+      </p>
+
+      <div class="armory-grid">
+        <div class="armory-col">
+          <label for="tank-skin-select">TANK SKIN</label>
+          <select id="tank-skin-select">
+            <option value="olive">Olive Drab (Default)</option>
+            <option value="desert">Desert Storm (Default)</option>
+            <option value="arctic" data-req="600">Arctic Ops (600 pts)</option>
+            <option value="midnight" data-req="1400">Midnight Stealth (1400 pts)</option>
+          </select>
+        </div>
+        <div class="armory-col">
+          <label for="sniper-skin-select">SNIPER CAMO</label>
+          <select id="sniper-skin-select">
+            <option value="ranger">Ranger Green (Default)</option>
+            <option value="urban">Urban Ghost (Default)</option>
+            <option value="crimson" data-req="800">Crimson Recon (800 pts)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="menu-actions">
+        <button id="btn-play" class="btn primary">DEPLOY NOW</button>
+        <button id="btn-open-settings" class="btn">SETTINGS</button>
+      </div>
+      <div class="best-score">HIGH SCORE: <span id="menu-best-score">0</span></div>
+    </div>
+  </div>
+
+  <!-- Pause Menu -->
+  <div id="pause-overlay" class="overlay hidden">
+    <div class="menu-card compact">
+      <h2>MISSION PAUSED</h2>
+      <div class="menu-actions col">
+        <button id="btn-resume" class="btn primary">RESUME</button>
+        <button id="btn-pause-settings" class="btn">SETTINGS</button>
+        <button id="btn-restart" class="btn">RESTART MISSION</button>
+        <button id="btn-main-menu" class="btn danger">RETURN TO MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Menu -->
+  <div id="settings-overlay" class="overlay hidden">
+    <div class="menu-card compact">
+      <h2>SETTINGS</h2>
+      <div class="setting-row">
+        <label for="set-volume">AUDIO VOLUME</label>
+        <input id="set-volume" type="range" min="0" max="1" step="0.05" value="0.65" />
+      </div>
+      <div class="setting-row">
+        <label for="set-sens">MOUSE SENSITIVITY</label>
+        <input id="set-sens" type="range" min="0.4" max="2.2" step="0.1" value="1.0" />
+      </div>
+      <div class="setting-row">
+        <label for="set-weather">WEATHER</label>
+        <select id="set-weather">
+          <option value="clear">Clear Skies</option>
+          <option value="dust">Desert Dust</option>
+          <option value="rain">Battlefield Rain</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <label for="set-cycle">DAY/NIGHT CYCLE</label>
+        <input id="set-cycle" type="checkbox" checked />
+      </div>
+      <div class="menu-actions">
+        <button id="btn-close-settings" class="btn primary">DONE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over / Victory Screen -->
+  <div id="gameover-overlay" class="overlay hidden">
+    <div class="menu-card compact">
+      <h2 id="go-title">MISSION FAILED</h2>
+      <p id="go-subtitle">Your tank was destroyed in combat.</p>
+      <div class="stats-summary">
+        <div>FINAL SCORE: <strong id="go-score">0</strong></div>
+        <div>BEST SCORE: <strong id="go-best">0</strong></div>
+        <div>MISSIONS CLEARED: <strong id="go-missions">0</strong></div>
+        <div>ENEMIES ELIMINATED: <strong id="go-kills">0</strong></div>
+      </div>
+      <div class="menu-actions">
+        <button id="btn-go-retry" class="btn primary">PLAY AGAIN</button>
+        <button id="btn-go-menu" class="btn">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"></script>
+  <script src="./script.js"></script>
+</body>
+</html>
